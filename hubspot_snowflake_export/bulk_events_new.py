@@ -62,6 +62,11 @@ def sync_deals(event):
     company_ids = list(set(deals_to_associated_company_ids.values()))
     company_details = get_companies_by_ids_batch(company_ids)
     deals_with_companies = {deal_id: company_details.get(deals_to_associated_company_ids.get(deal_id), {}) for deal_id in deal_ids}
+    account_manager_ids = {
+        company.get('account_manager') for company in company_details.values()
+        if company.get('account_manager')
+    }
+    list_of_owner_ids = list(set(list_of_owner_ids) | account_manager_ids)
     # deals_with_companies = get_all_companies()
     print("done company details")
     pipeline_stages = get_all_stages()
@@ -113,6 +118,8 @@ def sync_deals(event):
             delivery_lead_details = owner_details.get(deal_properties['delivery_lead'], {})
             solution_lead_details = owner_details.get(deal_properties['solution_lead'], {})
             company_details = deals_with_companies.get(deal_id, {})
+            account_manager_id = company_details.get('account_manager')
+            account_manager_details = owner_details.get(account_manager_id, {})
             deal_collaborators_str = deal_properties['hs_all_collaborator_owner_ids']
             deal_collaborators = []
             if deal_collaborators_str:
@@ -148,6 +155,9 @@ def sync_deals(event):
                 "DEAL_UPDATED_ON": deal_properties['hs_lastmodifieddate'],
                 "IS_ARCHIVED": False,
                 "COMPANY_DOMAIN": company_details.get('domain'),
+                "ACCOUNT_MANAGER_ID": account_manager_id,
+                "ACCOUNT_MANAGER_NAME": account_manager_details.get('name'),
+                "ACCOUNT_MANAGER_EMAIL": account_manager_details.get('email'),
                 "NS_PROJECT_ID": deal_properties['ns_project_id__finance_only_'],
                 "DEAL_AMOUNT_IN_COMPANY_CURRENCY": deal_properties['amount'],
                 "DEAL_TYPE": deal_properties['dealtype'],
@@ -178,6 +188,7 @@ def sync_deals(event):
                 "DEAL_AMOUNT_IN_COMPANY_CURRENCY",
                 "DEAL_OWNER_ID",
                 "COMPANY_ID",
+                "ACCOUNT_MANAGER_ID",
                 "PIPELINE_ID",
                 "NS_PROJECT_ID",
                 "DELIVERY_LEAD_ID",
@@ -199,6 +210,7 @@ def sync_deals(event):
             DEAL_OWNER_EMAIL, DEAL_OWNER_NAME, DEAL_STAGE_ID, DEAL_STAGE_NAME, COMPANY_ID, COMPANY_NAME,
             DEAL_TO_COMPANY_ASSOCIATIONS, PIPELINE_ID, PROJECT_START_DATE, PROJECT_CLOSE_DATE, ENGAGEMENT_TYPE,
             DURATION_IN_MONTHS, DEAL_COLLABORATORS, DEAL_CREATED_ON, DEAL_UPDATED_ON, IS_ARCHIVED, COMPANY_DOMAIN,
+            ACCOUNT_MANAGER_ID, ACCOUNT_MANAGER_NAME, ACCOUNT_MANAGER_EMAIL,
             NS_PROJECT_ID, DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD,
             LAST_REFRESHED_ON, DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID,
             SOLUTION_LEAD_EMAIL, SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING,
@@ -208,7 +220,8 @@ def sync_deals(event):
             %(DEAL_OWNER_NAME)s, %(DEAL_STAGE_ID)s, %(DEAL_STAGE_NAME)s, %(COMPANY_ID)s, %(COMPANY_NAME)s,
             %(DEAL_TO_COMPANY_ASSOCIATIONS)s, %(PIPELINE_ID)s, %(PROJECT_START_DATE)s, %(PROJECT_CLOSE_DATE)s,
             %(ENGAGEMENT_TYPE)s, %(DURATION_IN_MONTHS)s, %(DEAL_COLLABORATORS)s, %(DEAL_CREATED_ON)s,
-            %(DEAL_UPDATED_ON)s, %(IS_ARCHIVED)s, %(COMPANY_DOMAIN)s, %(NS_PROJECT_ID)s,
+            %(DEAL_UPDATED_ON)s, %(IS_ARCHIVED)s, %(COMPANY_DOMAIN)s, %(ACCOUNT_MANAGER_ID)s,
+            %(ACCOUNT_MANAGER_NAME)s, %(ACCOUNT_MANAGER_EMAIL)s, %(NS_PROJECT_ID)s,
             %(DEAL_AMOUNT_IN_COMPANY_CURRENCY)s, %(DEAL_TYPE)s, CURRENT_TIMESTAMP(), %(WORK_AHEAD)s,
             CURRENT_TIMESTAMP(), %(DELIVERY_LEAD_ID)s, %(DELIVERY_LEAD_EMAIL)s, %(DELIVERY_LEAD_NAME)s,
             %(SOLUTION_LEAD_ID)s, %(SOLUTION_LEAD_EMAIL)s, %(SOLUTION_LEAD_NAME)s, %(REVENUE_TYPE)s,
@@ -242,6 +255,9 @@ def sync_deals(event):
                 target.DEAL_UPDATED_ON = source.DEAL_UPDATED_ON,
                 target.IS_ARCHIVED = source.IS_ARCHIVED,
                 target.COMPANY_DOMAIN = source.COMPANY_DOMAIN,
+                target.ACCOUNT_MANAGER_ID = source.ACCOUNT_MANAGER_ID,
+                target.ACCOUNT_MANAGER_NAME = source.ACCOUNT_MANAGER_NAME,
+                target.ACCOUNT_MANAGER_EMAIL = source.ACCOUNT_MANAGER_EMAIL,
                 target.NS_PROJECT_ID = source.NS_PROJECT_ID,
                 target.DEAL_AMOUNT_IN_COMPANY_CURRENCY = source.DEAL_AMOUNT_IN_COMPANY_CURRENCY,
                 target.DEAL_TYPE = source.DEAL_TYPE,
@@ -265,7 +281,8 @@ def sync_deals(event):
                 INSERT (DEAL_ID, DEAL_NAME, DEAL_OWNER, DEAL_OWNER_ID, DEAL_OWNER_EMAIL, DEAL_OWNER_NAME,
                 DEAL_STAGE_ID, DEAL_STAGE_NAME, COMPANY_ID, COMPANY_NAME, DEAL_TO_COMPANY_ASSOCIATIONS,
                 PIPELINE_ID, PROJECT_START_DATE, PROJECT_CLOSE_DATE, ENGAGEMENT_TYPE, DURATION_IN_MONTHS,
-                DEAL_COLLABORATORS, DEAL_CREATED_ON, DEAL_UPDATED_ON, IS_ARCHIVED, COMPANY_DOMAIN, NS_PROJECT_ID,
+                DEAL_COLLABORATORS, DEAL_CREATED_ON, DEAL_UPDATED_ON, IS_ARCHIVED, COMPANY_DOMAIN,
+                ACCOUNT_MANAGER_ID, ACCOUNT_MANAGER_NAME, ACCOUNT_MANAGER_EMAIL, NS_PROJECT_ID,
                 DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD, LAST_REFRESHED_ON,
                 DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID, SOLUTION_LEAD_EMAIL,
                 SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING,
@@ -275,7 +292,9 @@ def sync_deals(event):
                 source.COMPANY_ID, source.COMPANY_NAME, source.DEAL_TO_COMPANY_ASSOCIATIONS, source.PIPELINE_ID,
                 source.PROJECT_START_DATE, source.PROJECT_CLOSE_DATE, source.ENGAGEMENT_TYPE, source.DURATION_IN_MONTHS,
                 source.DEAL_COLLABORATORS, source.DEAL_CREATED_ON, source.DEAL_UPDATED_ON, source.IS_ARCHIVED,
-                source.COMPANY_DOMAIN, source.NS_PROJECT_ID, source.DEAL_AMOUNT_IN_COMPANY_CURRENCY, source.DEAL_TYPE,
+                source.COMPANY_DOMAIN, source.ACCOUNT_MANAGER_ID, source.ACCOUNT_MANAGER_NAME,
+                source.ACCOUNT_MANAGER_EMAIL, source.NS_PROJECT_ID,
+                source.DEAL_AMOUNT_IN_COMPANY_CURRENCY, source.DEAL_TYPE,
                 source.SPECIAL_FIELDS_UPDATED_ON, source.WORK_AHEAD, source.LAST_REFRESHED_ON, source.DELIVERY_LEAD_ID,
                 source.DELIVERY_LEAD_EMAIL, source.DELIVERY_LEAD_NAME, source.SOLUTION_LEAD_ID,
                 source.SOLUTION_LEAD_EMAIL, source.SOLUTION_LEAD_NAME, source.REVENUE_TYPE, source.CURRENCY,

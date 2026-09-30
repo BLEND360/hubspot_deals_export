@@ -170,7 +170,7 @@ def get_deal_to_company_association(deal_id):
 def get_company_details(company_id):
     url = f"{BASE_URL}/crm/v3/objects/companies/{company_id}"
     params = {
-        'properties': 'domain,name',
+        'properties': 'domain,name,account_manager',
     }
     response = requests.get(url, params=params, headers=auth_headers)
     if response.status_code == 200:
@@ -294,7 +294,8 @@ def get_all_companies(use_backup=False):
         with open("companies.json", "r") as f:
             return json.load(f)
 
-    url = f"{BASE_URL}/crm/v3/objects/companies?limit=100&associations=deal"
+    url = (f"{BASE_URL}/crm/v3/objects/companies"
+           f"?limit=100&associations=deal&properties=domain,name,account_manager")
 
     # payload = {}
     # headers = {
@@ -326,7 +327,8 @@ def get_all_companies(use_backup=False):
                 deal_id = deal["id"]
                 deals_with_companies[deal_id] = {"id": company["id"],
                                                  "name": name,
-                                                 "domain": company["properties"]["domain"]}
+                                                 "domain": company["properties"]["domain"],
+                                                 "account_manager": company["properties"].get("account_manager")}
     if LOCAL_CACHE == "True":
         with open("companies.json", "w") as f:
             f.write(json.dumps(deals_with_companies, indent=4))
@@ -579,7 +581,7 @@ def get_companies_by_ids_search(company_ids):
     for company_ids_ in company_ids_batch_of_100:
         payload = json.dumps({
             "limit": 100,
-            # "properties": [ "name", "domain", "hs_object_id", "hs_lastmodifieddate", "createdate"],
+            "properties": ["name", "domain", "account_manager"],
             "filterGroups": [
                 {
                     "filters": [
@@ -599,8 +601,9 @@ def get_companies_by_ids_search(company_ids):
                 name = ' '.join(company["properties"]["domain"].split('.')[:-1]).title() if company["properties"][
                     "domain"] else None
             company_details[company["id"]] = {"id": company["id"],
-                                             "name": name,
-                                             "domain": company["properties"]["domain"]}
+                                              "name": name,
+                                              "domain": company["properties"]["domain"],
+                                              "account_manager": company["properties"].get("account_manager")}
 
     return company_details
 
@@ -651,7 +654,8 @@ def get_companies_by_ids_batch(company_ids):
             "limit": 100,
             "properties": [
                 "name",
-                "domain"
+                "domain",
+                "account_manager"
             ]
         })
         data = call_api("POST", url, payload=payload)
@@ -661,8 +665,9 @@ def get_companies_by_ids_batch(company_ids):
                 name = ' '.join(company["properties"]["domain"].split('.')[:-1]).title() if company["properties"][
                     "domain"] else None
             company_details[company["id"]] = {"id": company["id"],
-                                             "name": name,
-                                             "domain": company["properties"]["domain"]}
+                                              "name": name,
+                                              "domain": company["properties"]["domain"],
+                                              "account_manager": company["properties"].get("account_manager")}
     return company_details
 
 

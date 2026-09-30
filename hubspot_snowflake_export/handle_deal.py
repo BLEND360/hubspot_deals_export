@@ -21,6 +21,8 @@ def handle_company_details(deal_id, sf_cursor):
         company_name = company_details['properties'].get('name', "")
         company_name = company_name.replace("'", "''") if company_name else ""
         company_domain = company_details['properties'].get('domain', "")
+        account_manager = company_details['properties'].get('account_manager', "")
+        account_manager = account_manager.replace("'", "''") if account_manager else ""
 
         merge_sql = f"""
                MERGE INTO {SF_COMPANIES_TABLE} AS target
@@ -36,7 +38,8 @@ def handle_company_details(deal_id, sf_cursor):
         sf_cursor.execute(merge_sql)
         print(f"Upserted company {company_id} - {company_name}")
         return {"associations": deal_company_assc,
-                "company_details": {"id": company_id, "name": company_name, "domain": company_domain}}
+                "company_details": {"id": company_id, "name": company_name, "domain": company_domain,
+                                    "account_manager": account_manager}}
     return {}
 
 
@@ -245,7 +248,7 @@ def none_to_null(value):
 
 
 def upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_details, company_details, stage_details,
-                delivery_lead_details, solution_lead_details):
+                delivery_lead_details, solution_lead_details, account_manager_details):
     company_name = None if not company_details else company_details['name'] if company_details['name'] else " ".join(
         company_details['domain'].split(".")[:-1]).title() if company_details['domain'] else None
     stage_name = next((stage['label'] for stage in stage_details if stage['id'] == deal_properties['dealstage']), None)
@@ -279,6 +282,9 @@ def upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_detail
         "DEAL_UPDATED_ON": deal_properties['updatedAt'],
         "IS_ARCHIVED": False,
         "COMPANY_DOMAIN": company_details['domain'] if company_details is not None else None,
+        "ACCOUNT_MANAGER_ID": company_details.get('account_manager') if company_details is not None else None,
+        "ACCOUNT_MANAGER_NAME": account_manager_details.get('name'),
+        "ACCOUNT_MANAGER_EMAIL": account_manager_details.get('email'),
         "NS_PROJECT_ID": deal_properties['ns_project_id__finance_only_'],
         "DEAL_AMOUNT_IN_COMPANY_CURRENCY": deal_properties['amount'],
         "DEAL_TYPE": deal_properties['dealtype'],
@@ -325,6 +331,9 @@ def upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_detail
                         {deal_data['DEAL_UPDATED_ON']} AS DEAL_UPDATED_ON,
                         {deal_data['IS_ARCHIVED']} AS IS_ARCHIVED,
                         {deal_data['COMPANY_DOMAIN']} AS COMPANY_DOMAIN,
+                        {deal_data['ACCOUNT_MANAGER_ID']} AS ACCOUNT_MANAGER_ID,
+                        {deal_data['ACCOUNT_MANAGER_NAME']} AS ACCOUNT_MANAGER_NAME,
+                        {deal_data['ACCOUNT_MANAGER_EMAIL']} AS ACCOUNT_MANAGER_EMAIL,
                         {deal_data['NS_PROJECT_ID']} AS NS_PROJECT_ID,
                         {deal_data['DEAL_AMOUNT_IN_COMPANY_CURRENCY']} AS DEAL_AMOUNT_IN_COMPANY_CURRENCY,
                         {deal_data['DEAL_TYPE']} AS DEAL_TYPE,
@@ -368,6 +377,9 @@ def upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_detail
                     target.DEAL_UPDATED_ON = source.DEAL_UPDATED_ON,
                     target.IS_ARCHIVED = source.IS_ARCHIVED,
                     target.COMPANY_DOMAIN = source.COMPANY_DOMAIN,
+                    target.ACCOUNT_MANAGER_ID = source.ACCOUNT_MANAGER_ID,
+                    target.ACCOUNT_MANAGER_NAME = source.ACCOUNT_MANAGER_NAME,
+                    target.ACCOUNT_MANAGER_EMAIL = source.ACCOUNT_MANAGER_EMAIL,
                     target.NS_PROJECT_ID = source.NS_PROJECT_ID,
                     target.DEAL_AMOUNT_IN_COMPANY_CURRENCY = source.DEAL_AMOUNT_IN_COMPANY_CURRENCY,
                     target.DEAL_TYPE = source.DEAL_TYPE,
@@ -388,8 +400,8 @@ def upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_detail
                     target.DESCRIPTION = source.DESCRIPTION,
                     target.TECH_INVOLVED = source.TECH_INVOLVED
             WHEN NOT MATCHED THEN
-                INSERT (DEAL_ID, DEAL_NAME, DEAL_OWNER, DEAL_OWNER_ID, DEAL_OWNER_EMAIL, DEAL_OWNER_NAME, DEAL_STAGE_ID, DEAL_STAGE_NAME, COMPANY_ID, COMPANY_NAME, DEAL_TO_COMPANY_ASSOCIATIONS, PIPELINE_ID, PROJECT_START_DATE, PROJECT_CLOSE_DATE, ENGAGEMENT_TYPE, DURATION_IN_MONTHS, DEAL_COLLABORATORS, DEAL_CREATED_ON, DEAL_UPDATED_ON, IS_ARCHIVED, COMPANY_DOMAIN, NS_PROJECT_ID, DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD, LAST_REFRESHED_ON, DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID, SOLUTION_LEAD_EMAIL, SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING, DESCRIPTION, TECH_INVOLVED)
-                VALUES (source.DEAL_ID, source.DEAL_NAME, source.DEAL_OWNER, source.DEAL_OWNER_ID, source.DEAL_OWNER_EMAIL, source.DEAL_OWNER_NAME, source.DEAL_STAGE_ID, source.DEAL_STAGE_NAME, source.COMPANY_ID, source.COMPANY_NAME, source.DEAL_TO_COMPANY_ASSOCIATIONS, source.PIPELINE_ID, source.PROJECT_START_DATE, source.PROJECT_CLOSE_DATE, source.ENGAGEMENT_TYPE, source.DURATION_IN_MONTHS, source.DEAL_COLLABORATORS, source.DEAL_CREATED_ON, source.DEAL_UPDATED_ON, source.IS_ARCHIVED, source.COMPANY_DOMAIN, source.NS_PROJECT_ID, source.DEAL_AMOUNT_IN_COMPANY_CURRENCY, source.DEAL_TYPE, source.SPECIAL_FIELDS_UPDATED_ON, source.WORK_AHEAD, source.LAST_REFRESHED_ON, source.DELIVERY_LEAD_ID, source.DELIVERY_LEAD_EMAIL, source.DELIVERY_LEAD_NAME, source.SOLUTION_LEAD_ID, source.SOLUTION_LEAD_EMAIL, source.SOLUTION_LEAD_NAME, source.REVENUE_TYPE, source.CURRENCY, source.BOOK_LEADS_2026, source.BOOK_2026_EMAIL, source.OFFERING, source.DESCRIPTION, source.TECH_INVOLVED);
+                INSERT (DEAL_ID, DEAL_NAME, DEAL_OWNER, DEAL_OWNER_ID, DEAL_OWNER_EMAIL, DEAL_OWNER_NAME, DEAL_STAGE_ID, DEAL_STAGE_NAME, COMPANY_ID, COMPANY_NAME, DEAL_TO_COMPANY_ASSOCIATIONS, PIPELINE_ID, PROJECT_START_DATE, PROJECT_CLOSE_DATE, ENGAGEMENT_TYPE, DURATION_IN_MONTHS, DEAL_COLLABORATORS, DEAL_CREATED_ON, DEAL_UPDATED_ON, IS_ARCHIVED, COMPANY_DOMAIN, ACCOUNT_MANAGER_ID, ACCOUNT_MANAGER_NAME, ACCOUNT_MANAGER_EMAIL, NS_PROJECT_ID, DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD, LAST_REFRESHED_ON, DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID, SOLUTION_LEAD_EMAIL, SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING, DESCRIPTION, TECH_INVOLVED)
+                VALUES (source.DEAL_ID, source.DEAL_NAME, source.DEAL_OWNER, source.DEAL_OWNER_ID, source.DEAL_OWNER_EMAIL, source.DEAL_OWNER_NAME, source.DEAL_STAGE_ID, source.DEAL_STAGE_NAME, source.COMPANY_ID, source.COMPANY_NAME, source.DEAL_TO_COMPANY_ASSOCIATIONS, source.PIPELINE_ID, source.PROJECT_START_DATE, source.PROJECT_CLOSE_DATE, source.ENGAGEMENT_TYPE, source.DURATION_IN_MONTHS, source.DEAL_COLLABORATORS, source.DEAL_CREATED_ON, source.DEAL_UPDATED_ON, source.IS_ARCHIVED, source.COMPANY_DOMAIN, source.ACCOUNT_MANAGER_ID, source.ACCOUNT_MANAGER_NAME, source.ACCOUNT_MANAGER_EMAIL, source.NS_PROJECT_ID, source.DEAL_AMOUNT_IN_COMPANY_CURRENCY, source.DEAL_TYPE, source.SPECIAL_FIELDS_UPDATED_ON, source.WORK_AHEAD, source.LAST_REFRESHED_ON, source.DELIVERY_LEAD_ID, source.DELIVERY_LEAD_EMAIL, source.DELIVERY_LEAD_NAME, source.SOLUTION_LEAD_ID, source.SOLUTION_LEAD_EMAIL, source.SOLUTION_LEAD_NAME, source.REVENUE_TYPE, source.CURRENCY, source.BOOK_LEADS_2026, source.BOOK_2026_EMAIL, source.OFFERING, source.DESCRIPTION, source.TECH_INVOLVED);
         """
 
     sf_cursor.execute(merge_sql)
@@ -473,6 +485,8 @@ def handle_deal(deal, sf_cursor):
         print(f"Upserting Deal {deal_id} - {deal_properties['dealname']}")
 
         company_associations = handle_company_details(deal_id, sf_cursor)
+        company_details = company_associations.get('company_details') or {}
+        account_manager_details = handle_deal_lead_details(company_details.get('account_manager'))
         owner_details = handle_deal_owner_details(deal_owner, sf_cursor)
         delivery_lead_details = handle_deal_lead_details(deal_properties['delivery_lead'])
         solution_lead_details = handle_deal_lead_details(deal_properties['solution_lead'])
@@ -485,8 +499,8 @@ def handle_deal(deal, sf_cursor):
 
         # special_fields_updated_on = handle_special_fields(deal_id, deal_properties, does_line_items_updated, sf_cursor)
         upsert_deal(sf_cursor, deal_id, deals_request, deal_properties, owner_details,
-                    company_associations.get('company_details', None),
-                    stage_details, delivery_lead_details, solution_lead_details)
+                    company_details or None, stage_details, delivery_lead_details, solution_lead_details,
+                    account_manager_details)
         handle_line_items(deal, sf_cursor)
 
     except Exception as ex:
