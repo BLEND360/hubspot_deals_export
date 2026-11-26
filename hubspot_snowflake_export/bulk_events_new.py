@@ -170,7 +170,9 @@ def sync_deals(event):
                 "BOOK_2026_EMAIL": get_2026_book_lead_email(deal_properties.get('n2026_book')),
                 "OFFERING": deal_properties.get('offering'),
                 "DESCRIPTION": deal_properties.get('description'),
-                "TECH_INVOLVED": deal_properties.get('tech_involved')
+                "TECH_INVOLVED": deal_properties.get('tech_involved'),
+                "HYPERSCALER": deal_properties.get('accelerator'),
+                "PLATFORM": deal_properties.get('platform')
             }
 
             timestamp_fields = [
@@ -214,7 +216,7 @@ def sync_deals(event):
             NS_PROJECT_ID, DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD,
             LAST_REFRESHED_ON, DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID,
             SOLUTION_LEAD_EMAIL, SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING,
-            DESCRIPTION, TECH_INVOLVED)
+            DESCRIPTION, TECH_INVOLVED, HYPERSCALER, PLATFORM)
              VALUES
             (%(DEAL_ID)s, %(DEAL_NAME)s, %(DEAL_OWNER)s, %(DEAL_OWNER_ID)s, %(DEAL_OWNER_EMAIL)s,
             %(DEAL_OWNER_NAME)s, %(DEAL_STAGE_ID)s, %(DEAL_STAGE_NAME)s, %(COMPANY_ID)s, %(COMPANY_NAME)s,
@@ -226,7 +228,7 @@ def sync_deals(event):
             CURRENT_TIMESTAMP(), %(DELIVERY_LEAD_ID)s, %(DELIVERY_LEAD_EMAIL)s, %(DELIVERY_LEAD_NAME)s,
             %(SOLUTION_LEAD_ID)s, %(SOLUTION_LEAD_EMAIL)s, %(SOLUTION_LEAD_NAME)s, %(REVENUE_TYPE)s,
             %(CURRENCY)s, %(BOOK_LEADS_2026)s, %(BOOK_2026_EMAIL)s, %(OFFERING)s,
-            %(DESCRIPTION)s, %(TECH_INVOLVED)s)""",
+            %(DESCRIPTION)s, %(TECH_INVOLVED)s, %(HYPERSCALER)s, %(PLATFORM)s)""",
                               raw_deals)
         # upsert from temp table to main table
         print("Upserting data into main table")
@@ -276,7 +278,9 @@ def sync_deals(event):
                 target.BOOK_2026_EMAIL = source.BOOK_2026_EMAIL,
                 target.OFFERING = source.OFFERING,
                 target.DESCRIPTION = source.DESCRIPTION,
-                target.TECH_INVOLVED = source.TECH_INVOLVED
+                target.TECH_INVOLVED = source.TECH_INVOLVED,
+                target.HYPERSCALER = source.HYPERSCALER,
+                target.PLATFORM = source.PLATFORM
             WHEN NOT MATCHED THEN
                 INSERT (DEAL_ID, DEAL_NAME, DEAL_OWNER, DEAL_OWNER_ID, DEAL_OWNER_EMAIL, DEAL_OWNER_NAME,
                 DEAL_STAGE_ID, DEAL_STAGE_NAME, COMPANY_ID, COMPANY_NAME, DEAL_TO_COMPANY_ASSOCIATIONS,
@@ -286,7 +290,7 @@ def sync_deals(event):
                 DEAL_AMOUNT_IN_COMPANY_CURRENCY, DEAL_TYPE, SPECIAL_FIELDS_UPDATED_ON, WORK_AHEAD, LAST_REFRESHED_ON,
                 DELIVERY_LEAD_ID, DELIVERY_LEAD_EMAIL, DELIVERY_LEAD_NAME, SOLUTION_LEAD_ID, SOLUTION_LEAD_EMAIL,
                 SOLUTION_LEAD_NAME, REVENUE_TYPE, CURRENCY, BOOK_LEADS_2026, BOOK_2026_EMAIL, OFFERING,
-                DESCRIPTION, TECH_INVOLVED)
+                DESCRIPTION, TECH_INVOLVED, HYPERSCALER, PLATFORM)
                 VALUES (source.DEAL_ID, source.DEAL_NAME, source.DEAL_OWNER, source.DEAL_OWNER_ID,
                 source.DEAL_OWNER_EMAIL, source.DEAL_OWNER_NAME, source.DEAL_STAGE_ID, source.DEAL_STAGE_NAME,
                 source.COMPANY_ID, source.COMPANY_NAME, source.DEAL_TO_COMPANY_ASSOCIATIONS, source.PIPELINE_ID,
@@ -299,7 +303,7 @@ def sync_deals(event):
                 source.DELIVERY_LEAD_EMAIL, source.DELIVERY_LEAD_NAME, source.SOLUTION_LEAD_ID,
                 source.SOLUTION_LEAD_EMAIL, source.SOLUTION_LEAD_NAME, source.REVENUE_TYPE, source.CURRENCY,
                 source.BOOK_LEADS_2026, source.BOOK_2026_EMAIL, source.OFFERING,
-                source.DESCRIPTION, source.TECH_INVOLVED)
+                source.DESCRIPTION, source.TECH_INVOLVED, source.HYPERSCALER, source.PLATFORM)
         """
                           )
         print(f"Done - Deals Updated/Created Since: {sync_from}")
